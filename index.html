@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>范卿 · Fan Qing Portfolio</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            overflow: hidden;
+            background: #FAFAFA;
+            color: #333;
+        }
+
+        /* ========== 画布容器 ========== */
+        #canvas-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background-color: #FFFFFF;
+            background-image:
+                radial-gradient(circle, #E0E0E0 1px, transparent 1px);
+            background-size: 24px 24px;
+            cursor: grab;
+        }
+        #canvas-container:active { cursor: grabbing; }
+
+        /* ========== SVG 连接线层 ========== */
+        #connections-layer {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+        .connection-line {
+            fill: none;
+            stroke: #FFD93D;
+            stroke-width: 2.5;
+            stroke-dasharray: 8 4;
+            animation: dashFlow 2s linear infinite;
+            opacity: 0.7;
+        }
+        @keyframes dashFlow {
+            to { stroke-dashoffset: -24; }
+        }
+
+        /* ========== 顶部工具栏 ========== */
+        #toolbar {
+            position: fixed;
+            top: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255,255,255,0.95);
+            border: 1.5px solid #FFD93D;
+            border-radius: 12px;
+            padding: 8px 20px;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            z-index: 100;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+            backdrop-filter: blur(8px);
+        }
+        #toolbar .logo {
+            font-weight: 700;
+            font-size: 16px;
+            color: #333;
+            letter-spacing: 1px;
+        }
+        #toolbar .logo span { color: #FFD93D; }
+        #toolbar .divider {
+            width: 1px;
+            height: 20px;
+            background: #E8E8E8;
+        }
+        .toolbar-btn {
+            background: none;
+            border: none;
+            font-size: 13px;
+            color: #666;
+            cursor: pointer;
+            padding: 6px 12px;
+            border-radius: 8px;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .toolbar-btn:hover {
+            background: #FFF9E6;
+            color: #E6B800;
+        }
+        .toolbar-btn.active {
+            background: #FFD93D;
+            color: #333;
+            font-weight: 600;
+        }
+
+        /* ========== 左侧边栏 ========== */
+        #sidebar {
+            position: fixed;
+            left: 16px;
+            top: 80px;
+            width: 180px;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .panel {
+            background: rgba(255,255,255,0.95);
+            border: 1.5px solid #E8E8E8;
+            border-radius: 12px;
+            padding: 14px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.04);
+            backdrop-filter: blur(8px);
+        }
+        .panel-title {
+            font-size: 12px;
+            font-weight: 700;
+            color: #999;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .panel-title .icon { font-size: 14px; }
+        /* Layers */
+        .layer-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 8px;
+            border-radius: 6px;
+            font-size: 12px;
+            color: #666;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .layer-item:hover { background: #F5F5F5; }
+        .layer-item.active { background: #FFF3CC; color: #B38600; font-weight: 600; }
+        .layer-color {
+            width: 8px; height: 8px;
+            border-radius: 2px;
+            flex-shrink: 0;
+        }
+        /* Minimap */
+        .minimap-box {
+            width: 100%;
+            height: 100px;
+            background: #F8F8F8;
+            border: 1px solid #E8E8E8;
+            border-radius: 8px;
+            position: relative;
+            overflow: hidden;
+        }
+        .minimap-dot {
+            position: absolute;
+            width: 6px; height: 6px;
+            border-radius: 2px;
+            background: #FFD93D;
+            opacity: 0.6;
+        }
+        .minimap-viewport {
+            position: absolute;
+            border: 1.5px solid #87CEEB;
+            border-radius: 4px;
+            background: rgba(135,206,235,0.15);
+        }
+
+        /* ========== 卡片样式 ========== */
+        .card {
+            position: absolute;
+            background: #FFFFFF;
+            border: 2px solid #FFD93D;
+            border-radius: 16px;
+            padding: 20px;
+            min-width: 200px;
+            max-width: 320px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.06), 0 2px 8px rgba(255,217,61,0.15);
+            transition: box-shadow 0.3s, transform 0.1s;
+            z-index: 10;
+            cursor: grab;
+        }
+        .card:hover {
+            box-shadow: 0 12px 40px rgba(0,0,0,0.1), 0 4px 16px rgba(255,217,61,0.25);
+        }
+        .card:active { cursor: grabbing; }
+
+        /* 主头像卡片 */
+        .card.main-card {
+            border-color: #FFD93D;
+            background: linear-gradient(135deg, #FFFFFF 0%, #FFFCF0 100%);
+            text-align: center;
+            min-width: 260px;
+        }
+        .avatar-container {
+            width: 100px;
+            height: 100px;
+            margin: 0 auto 14px;
+            border-radius: 50%;
+            border: 3px solid #FFD93D;
+            overflow: hidden;
+            background: linear-gradient(135deg, #87CEEB 0%, #B8E0F7 50%, #FFD93D 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        .avatar-container::before {
+            content: "✦";
+            font-size: 40px;
+            color: rgba(255,255,255,0.5);
+        }
+        .avatar-placeholder {
+            font-size: 12px;
+            color: #888;
+            margin-top: 8px;
+            font-style: italic;
+        }
+        .card h2 {
+            font-size: 22px;
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 4px;
+        }
+        .card .subtitle {
+            font-size: 13px;
+            color: #87CEEB;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+        .card .desc {
+            font-size: 13px;
+            color: #666;
+            line-height: 1.6;
+        }
+        .tag {
+            display: inline-block;
+            background: #FFF3CC;
+            color: #CC9900;
+            font-size: 11px;
+            font-weight: 600;
+            padding: 3px 10px;
+            border-radius: 20px;
+            margin: 2px;
+        }
+
+        /* 普通内容卡片 */
+        .card.content-card {
+            border-color: #87CEEB;
+            background: linear-gradient(135deg, #FFFFFF 0%, #F0F8FF 100%);
+        }
+        .card.content-card h3 {
+            font-size: 15px;
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .card.content-card p, .card.content-card li {
+            font-size: 13px;
+            color: #555;
+            line-height: 1.7;
+        }
+        .card.content-card ul {
+            list-style: none;
+            padding: 0;
+        }
+        .card.content-card li::before {
+            content: "✦ ";
+            color: #FFD93D;
+        }
+
+        /* 装饰符号 */
+        .deco-star {
+            position: absolute;
+            color: #FFD93D;
+            font-size: 18px;
+            opacity: 0.6;
+            pointer-events: none;
+            z-index: 2;
+        }
+        .deco-wave {
+            position: absolute;
+            color: #87CEEB;
+            font-size: 24px;
+            opacity: 0.4;
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        /* 操作提示 */
+        #hint {
+            position: fixed;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255,255,255,0.9);
+            border: 1px solid #E8E8E8;
+            padding: 8px 18px;
+            border-radius: 20px;
+            font-size: 12px;
+            color: #999;
+            z-index: 100;
+            backdrop-filter: blur(4px);
+        }
+        #hint kbd {
+            background: #F0F0F0;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 11px;
+            margin: 0 2px;
+        }
+
+        /* 链接卡片 */
+        .link-card a {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #87CEEB;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 600;
+            padding: 8px 12px;
+            border-radius: 8px;
+            transition: all 0.2s;
+            margin-bottom: 4px;
+        }
+        .link-card a:hover {
+            background: #F0F8FF;
+            color: #5AAFD7;
+        }
+        .link-card .arrow { margin-left: auto; font-size: 11px; }
+    </style>
+</head>
+<body>
+
+    <!-- 顶部工具栏 -->
+    <div id="toolbar">
+        <div class="logo">FAN <span>QING</span> · Canvas</div>
+        <div class="divider"></div>
+        <button class="toolbar-btn active" id="btn-select" onclick="setMode('select')">🖱 选择</button>
+        <button class="toolbar-btn" id="btn-connect" onclick="setMode('connect')">🔗 连线</button>
+        <button class="toolbar-btn" onclick="addCard()">＋ 新建卡片</button>
+    </div>
+
+    <!-- 左侧边栏 -->
+    <div id="sidebar">
+        <div class="panel">
+            <div class="panel-title"><span class="icon">✦</span> Layers</div>
+            <div class="layer-item active" data-card="main"><div class="layer-color" style="background:#FFD93D;"></div> 个人主页</div>
+            <div class="layer-item" data-card="about"><div class="layer-color" style="background:#87CEEB;"></div> 关于我</div>
+            <div class="layer-item" data-card="project1"><div class="layer-color" style="background:#FFD93D;"></div> 项目一</div>
+            <div class="layer-item" data-card="project2"><div class="layer-color" style="background:#87CEEB;"></div> 项目二</div>
+            <div class="layer-item" data-card="links"><div class="layer-color" style="background:#FFD93D;"></div> 联系方式</div>
+            <div class="layer-item" data-card="skill"><div class="layer-color" style="background:#87CEEB;"></div> 技能树</div>
+            <div style="margin-top:10px; padding-top:10px; border-top:1px solid #E8E8E8;">
+                <button class="toolbar-btn" style="width:100%; justify-content:center;" onclick="addCard()">＋ 新建</button>
+            </div>
+        </div>
+        <div class="panel">
+            <div class="panel-title"><span class="icon">✦</span> Minimap</div>
+            <div class="minimap-box" id="minimap">
+                <div class="minimap-dot" style="left:45%; top:35%;"></div>
+                <div class="minimap-dot" style="left:30%; top:50%; background:#87CEEB;"></div>
+                <div class="minimap-dot" style="left:55%; top:45%; background:#87CEEB;"></div>
+                <div class="minimap-dot" style="left:40%; top:65%; background:#FFD93D;"></div>
+                <div class="minimap-dot" style="left:60%; top:60%; background:#87CEEB;"></div>
+                <div class="minimap-dot" style="left:50%; top:75%; background:#87CEEB;"></div>
+                <div class="minimap-viewport" style="left:25%; top:30%; width:50%; height:45%;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 画布容器 -->
+    <div id="canvas-container">
+        <svg id="connections-layer"></svg>
+
+        <!-- 装饰元素 -->
+        <div class="deco-star" style="left:12%; top:15%;">✦</div>
+        <div class="deco-star" style="left:85%; top:20%;">✦</div>
+        <div class="deco-star" style="left:75%; top:70%;">✦</div>
+        <div class="deco-wave" style="left:20%; top:40%;">〰</div>
+        <div class="deco-wave" style="left:70%; top:35%;">〰</div>
+        <div class="deco-wave" style="left:40%; top:80%;">〰</div>
+
+        <!-- 主头像卡片 -->
+        <div class="card main-card" id="card-main" style="left: calc(50% - 130px); top: calc(40% - 120px);">
+            <div class="avatar-container" id="avatar-box">
+                <!-- 放置你的动漫卡通头像图片这里就是 -->
+            </div>
+            <p class="avatar-placeholder" id="avatar-hint">点击替换为头像</p>
+            <h2>范卿</h2>
+            <div class="subtitle">Fan Qing</div>
+            <div style="margin-bottom:12px;">
+                <span class="tag">创作者</span>
+                <span class="tag">设计师</span>
+            </div>
+            <p class="desc">在这里写下你的个人简介。<br>支持换行，后续可自由编辑。</p>
+        </div>
+
+        <!-- 关于我卡片 -->
+        <div class="card content-card" id="card-about" style="left: calc(50% - 360px); top: calc(40% + 40px);">
+            <h3>✦ 关于我</h3>
+            <p>在这里填写你的背景介绍、教育经历、职业方向等等。</p>
+            <p style="margin-top:8px; color:#999; font-size:12px;">双击卡片即可编辑文字内容</p>
+        </div>
+
+        <!-- 项目一卡片 -->
+        <div class="card content-card" id="card-project1" style="left: calc(50% + 60px); top: calc(40% - 50px);">
+            <h3>✦ 项目一</h3>
+            <ul>
+                <li>项目名称占位</li>
+                <li>技术栈 / 工具</li>
+                <li>简述成果与亮点</li>
+            </ul>
+            <p style="margin-top:10px; color:#87CEEB; font-size:12px; font-weight:600;">→ 查看详情</p>
+        </div>
+
+        <!-- 项目二卡片 -->
+        <div class="card content-card" id="card-project2" style="left: calc(50% + 80px); top: calc(40% + 160px);">
+            <h3>✦ 项目二</h3>
+            <ul>
+                <li>项目名称占位</li>
+                <li>技术栈 / 工具</li>
+                <li>简述成果与亮点</li>
+            </ul>
+            <p style="margin-top:10px; color:#87CEEB; font-size:12px; font-weight:600;">→ 查看详情</p>
+        </div>
+
+        <!-- 技能树卡片 -->
+        <div class="card content-card" id="card-skill" style="left: calc(50% - 340px); top: calc(40% - 160px);">
+            <h3>✦ 技能树</h3>
+            <ul>
+                <li>技能 A · 熟练</li>
+                <li>技能 B · 掌握</li>
+                <li>技能 C · 了解</li>
+                <li>技能 D · 学习中</li>
+            </ul>
+        </div>
+
+        <!-- 联系方式卡片 -->
+        <div class="card link-card" id="card-links" style="left: calc(50% - 100px); top: calc(40% + 220px); min-width:220px;">
+            <h3 style="font-size:15px; font-weight:700; margin-bottom:10px;">✦ 找到我</h3>
+            <a href="mailto:your@email.com">📧 Email <span class="arrow">→</span></a>
+            <a href="#">🌐 个人网站 <span class="arrow">→</span></a>
+            <a href="#">💼 LinkedIn <span class="arrow">→</span></a>
+            <a href="#">🐙 GitHub <span class="arrow">→</span></a>
+        </div>
+    </div>
+
+    <!-- 底部提示 -->
+    <div id="hint">
+        <kbd>拖拽</kbd> 移动画布 · <kbd>滚轮</kbd> 缩放 · <kbd>双击卡片</kbd> 编辑 · <kbd>拖拽卡片</kbd>  reposition
+    </div>
+
+    <script>
+        // ========== 连接线绘制 ==========
+        const connections = [
+            ['card-main', 'card-about'],
+            ['card-main', 'card-project1'],
+            ['card-main', 'card-project2'],
+            ['card-main', 'card-skill'],
+            ['card-main', 'card-links'],
+            ['card-about', 'card-skill'],
+            ['card-project1', 'card-project2']
+        ];
+
+        function drawConnections() {
+            const svg = document.getElementById('connections-layer');
+            const container = document.getElementById('canvas-container');
+            svg.innerHTML = '';
+
+            connections.forEach(([from, to]) => {
+                const fromEl = document.getElementById(from);
+                const toEl = document.getElementById(to);
+                if (!fromEl || !toEl) return;
+
+                const fromRect = fromEl.getBoundingClientRect();
+                const toRect = toEl.getBoundingClientRect();
+                const containerRect = container.getBoundingClientRect();
+
+                const x1 = fromRect.left + fromRect.width / 2 - containerRect.left;
+                const y1 = fromRect.top + fromRect.height / 2 - containerRect.top;
+                const x2 = toRect.left + toRect.width / 2 - containerRect.left;
+                const y2 = toRect.top + toRect.height / 2 - containerRect.top;
+
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                const midX = (x1 + x2) / 2;
+                const d = `M ${x1} ${y1} Q ${midX} ${y1} ${midX} ${(y1+y2)/2} T ${x2} ${y2}`;
+                path.setAttribute('d', d);
+                path.setAttribute('class', 'connection-line');
+                svg.appendChild(path);
+            });
+        }
+
+        // 初始绘制 + 窗口调整时重绘
+        window.addEventListener('load', drawConnections);
+        window.addEventListener('resize', drawConnections);
+
+        // ========== 卡片拖拽 ==========
+        let draggedCard = null;
+        let dragOffsetX = 0;
+        let dragOffsetY = 0;
+
+        document.querySelectorAll('.card').forEach(card => {
+            card.addEventListener('mousedown', (e) => {
+                if (e.target.tagName === 'A') return;
+                draggedCard = card;
+                dragOffsetX = e.clientX - card.offsetLeft;
+                dragOffsetY = e.clientY - card.offsetTop;
+                card.style.zIndex = 1000;
+                e.preventDefault();
+            });
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!draggedCard) return;
+            let newLeft = e.clientX - dragOffsetX;
+            let newTop = e.clientY - dragOffsetY;
+            draggedCard.style.left = newLeft + 'px';
+            draggedCard.style.top = newTop + 'px';
+            drawConnections();
+        });
+
+        document.addEventListener('mouseup', () => {
+            if (draggedCard) {
+                draggedCard.style.zIndex = 10;
+                draggedCard = null;
+            }
+        });
+
+        // ========== 双击编辑 ==========
+        document.querySelectorAll('.card').forEach(card => {
+            card.addEventListener('dblclick', (e) => {
+                const target = e.target;
+                if (target.tagName === 'A' || target.closest('a')) return;
+                if (target.isContentEditable) return;
+
+                if (target.tagName === 'P' || target.tagName === 'H2' || target.tagName === 'H3' || target.tagName === 'LI' || target.tagName === 'DIV') {
+                    target.contentEditable = true;
+                    target.focus();
+                    target.style.outline = '2px dashed #FFD93D';
+                    target.style.borderRadius = '4px';
+                    target.style.padding = '2px 4px';
+                }
+            });
+        });
+
+        document.addEventListener('blur', (e) => {
+            if (e.target.isContentEditable) {
+                e.target.contentEditable = false;
+                e.target.style.outline = 'none';
+                e.target.style.padding = '';
+            }
+        }, true);
+
+        // ========== 头像替换 ==========
+        document.getElementById('avatar-box').addEventListener('click', () => {
+            const url = prompt('请输入动漫卡通头像图片的 URL 地址：\n（支持网络图片链接）');
+            if (url) {
+                document.getElementById('avatar-box').innerHTML = `<img src="${url}" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none';this.parentElement.style.background='linear-gradient(135deg,#87CEEB 0%,#B8E0F7 50%,#FFD93D 100%)';">`;
+                document.getElementById('avatar-hint').style.display = 'none';
+            }
+        });
+
+        // ========== 新建卡片 ==========
+        let cardCount = 10;
+        function addCard() {
+            cardCount++;
+            const card = document.createElement('div');
+            card.className = 'card content-card';
+            card.id = 'card-' + cardCount;
+            card.style.left = (window.innerWidth / 2 - 80 + Math.random() * 100) + 'px';
+            card.style.top = (window.innerHeight / 2 - 60 + Math.random() * 100) + 'px';
+            card.innerHTML = `<h3>✦ 新卡片</h3><p>双击编辑内容</p>`;
+            document.getElementById('canvas-container').appendChild(card);
+
+            // 绑定拖拽
+            card.addEventListener('mousedown', (e) => {
+                if (e.target.tagName === 'A') return;
+                draggedCard = card;
+                dragOffsetX = e.clientX - card.offsetLeft;
+                dragOffsetY = e.clientY - card.offsetTop;
+                card.style.zIndex = 1000;
+                e.preventDefault();
+            });
+
+            // 绑定双击编辑
+            card.addEventListener('dblclick', (e) => {
+                const target = e.target;
+                if (target.isContentEditable) return;
+                if (target.tagName === 'P' || target.tagName === 'H3') {
+                    target.contentEditable = true;
+                    target.focus();
+                    target.style.outline = '2px dashed #FFD93D';
+                }
+            });
+        }
+
+        // ========== 模式切换 ==========
+        function setMode(mode) {
+            document.querySelectorAll('.toolbar-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('btn-' + mode).classList.add('active');
+        }
+
+        // ========== Layers 点击定位 ==========
+        document.querySelectorAll('.layer-item').forEach(item => {
+            item.addEventListener('click', () => {
+                const cardId = item.dataset.card;
+                const card = document.getElementById('card-' + cardId);
+                if (card) {
+                    card.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+                    card.style.animation = 'pulse 0.6s ease';
+                    setTimeout(() => card.style.animation = '', 600);
+                }
+                document.querySelectorAll('.layer-item').forEach(l => l.classList.remove('active'));
+                item.classList.add('active');
+            });
+        });
+    </script>
+    <style>
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255,217,61,0.5); }
+            50% { transform: scale(1.03); box-shadow: 0 0 0 12px rgba(255,217,61,0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255,217,61,0); }
+        }
+    </style>
+</body>
+</html>
